@@ -7,6 +7,36 @@ import "patternfly-bootstrap-treeview/dist/bootstrap-treeview.min.css";
 import * as utils from "../modules/utils";
 import "../css/styles.css";
 
+function selectTreeviewNodes(tree, values) {
+  var selected;
+  for (let i = 0; i < values.length; i++) {
+    selected = values[i];
+    selected = selected.replace(/[-\/\\^$*+?.()|[\]{}]/g, "\\$&");
+    selected = tree.search(selected, {
+      ignoreCase: false,
+      exactMatch: true,
+      revealResults: false
+    });
+    if (selected.length < 1) {
+      selected = tree.findNodes("^" + values[i] + "$", "id");
+    }
+    tree.selectNode(selected);
+    // revealNode walks all ancestors up to root so intermediate levels are not skipped.
+    tree.revealNode(selected, { silent: true });
+  }
+  tree.clearSearch();
+}
+
+function expandTreeviewNodes(tree, expand) {
+  if (expand.hasOwnProperty("nodeId")) {
+    var expandedNode = tree.findNodes("^" + expand.nodeId + "$", "nodeId");
+    tree.revealNode(expandedNode, expand.options);
+    tree.expandNode(expandedNode, expand.options);
+  } else {
+    tree.expandAll(expand.options);
+  }
+}
+
 var treeviewInputBinding = new Shiny.InputBinding();
 $.extend(treeviewInputBinding, {
   find: function(scope) {
@@ -58,29 +88,7 @@ $.extend(treeviewInputBinding, {
         var nodes = tree.getSelected();
         tree.unselectNode(nodes);
       }
-      var selected;
-      for (let i = 0; i < data.selected.length; i++) {
-        selected = data.selected[i];
-        selected = selected.replace(/[-\/\\^$*+?.()|[\]{}]/g, "\\$&");
-        selected = tree.search(selected, {
-          ignoreCase: false,
-          exactMatch: true,
-          revealResults: false
-        });
-        if (selected.length < 1) {
-          selected = tree.findNodes("^" + data.selected[i] + "$", "id");
-        }
-        tree.selectNode(selected);
-        var parents = tree.getParents(selected);
-        var maxLevel = Math.max.apply(
-          Math,
-          parents.map(function(o) {
-            return o.level;
-          })
-        );
-        tree.expandNode(parents, { levels: maxLevel, silent: true });
-      }
-      tree.clearSearch();
+      selectTreeviewNodes(tree, data.selected);
     }
     if (data.hasOwnProperty("search")) {
       if (data.search.collapse) {
@@ -98,16 +106,7 @@ $.extend(treeviewInputBinding, {
      tree.clearSearch(); 
     }
     if (data.hasOwnProperty("expand")) {
-      if (data.expand.hasOwnProperty("nodeId")) {
-        var expandedNode = tree.findNodes(
-          "^" + data.expand.nodeId + "$",
-          "nodeId"
-        );
-        var parentNodes = tree.getParents(expandedNode);
-        tree.expandNode(parentNodes.concat(expandedNode), data.expand.options);
-      } else {
-        tree.expandAll(data.expand.options);
-      }
+      expandTreeviewNodes(tree, data.expand);
     }
     if (data.hasOwnProperty("collapse")) {
       if (data.collapse.hasOwnProperty("nodeId")) {
@@ -132,29 +131,7 @@ $.extend(treeviewInputBinding, {
     var tree = $(el).treeview(true);
     $(el).on("rendered ", function(event, data) {
       if (options.hasOwnProperty("selected")) {
-        var selected;
-        for (let i = 0; i < options.selected.length; i++) {
-          selected = options.selected[i];
-          selected = selected.replace(/[-\/\\^$*+?.()|[\]{}]/g, "\\$&");
-          selected = tree.search(selected, {
-            ignoreCase: false,
-            exactMatch: true,
-            revealResults: false
-          });
-          if (selected.length < 1) {
-            selected = tree.findNodes("^" + options.selected[i] + "$", "id");
-          }
-          tree.selectNode(selected);
-          var parents = tree.getParents(selected);
-          var maxLevel = Math.max.apply(
-            Math,
-            parents.map(function(o) {
-              return o.level;
-            })
-          );
-          tree.expandNode(parents, { levels: maxLevel, silent: true });
-        }
-        tree.clearSearch();
+        selectTreeviewNodes(tree, options.selected);
       }
       var nodes = tree.getNodes().map(function(o) {
         return { text: o.text, nodeId: o.nodeId, parentId: o.parentId };
@@ -255,15 +232,7 @@ $.extend(treecheckInputBinding, {
      tree.clearSearch(); 
     }
     if (data.hasOwnProperty("expand")) {
-      if (data.expand.hasOwnProperty("nodeId")) {
-        var expandedNode = tree.findNodes(
-          "^" + data.expand.nodeId + "$",
-          "nodeId"
-        );
-        tree.expandNode(expandedNode, data.expand.options);
-      } else {
-        tree.expandAll(data.expand.options);
-      }
+      expandTreeviewNodes(tree, data.expand);
     }
     if (data.hasOwnProperty("collapse")) {
       if (data.collapse.hasOwnProperty("nodeId")) {
